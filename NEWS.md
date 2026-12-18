@@ -1,3 +1,14 @@
+# OntoAnno 3.0.0
+
+* Removed `gptanno()`, deprecated in 2.0.0: use `ontoanno()`.
+* Removed the deprecated subcluster functions `anno_subcluster()`, `anno_subcluster_ontology()`,
+  `anno_subcluster_inherit()`, `gptanno_sub()`, `gptcelltype_sub()`, `summarize_gptcelltype_sub()`,
+  `summarize_annotation_scores_subclusters()`, `assign_best_subcluster_annotations()` and
+  `assign_inherited_subcluster_annotations()`: use `run_subcluster_annotation_workflow()` and
+  `assign_subcluster_annotations_to_full()`.
+* The `openai` package is no longer a dependency; only `gptcelltype_sub()` used it. The OpenAI provider
+  (`provider = "openai"`) is unchanged: it goes through ellmer.
+
 # OntoAnno 2.1.0
 
 * New argument `gene_filter` decides which marker genes may be sent to the LLM. It is a function of gene names that

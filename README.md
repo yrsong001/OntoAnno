@@ -23,9 +23,8 @@
 
 Install from GitHub using `devtools`. LLM calls require the **ellmer** package, which will be installed as a dependency.
 
-OntoAnno replaces the former GPTAnno package name. Existing calls to
-`gptanno()` continue to work with a deprecation warning, but new code should
-load `OntoAnno` and call `ontoanno()`.
+OntoAnno replaces the former GPTAnno package name: call `ontoanno()` where older code called `gptanno()`.
+Changes between versions, including the functions removed in 3.0.0, are listed in NEWS.md.
 
 ```r
 # Install devtools if you haven't already

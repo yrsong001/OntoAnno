@@ -2,29 +2,9 @@
 % Please edit documentation in R/cluster_anno.R
 \name{ontoanno}
 \alias{ontoanno}
-\alias{gptanno}
 \title{Run Annotation Workflow for All Cluster Resolutions}
 \usage{
 ontoanno(
-  seurat_obj,
-  resolutions,
-  cl,
-  graph,
-  mapping_dict = GPTCelltype_mapping,
-  model = "gpt-5",
-  tissue_name = NULL,
-  n_runs = 2,
-  topgenenumber = 10,
-  add_cl_prompt = FALSE,
-  marker_dir = "output/marker_genes",
-  save_plots = FALSE,
-  plot_dir = "./output/prediction",
-  llm_config = NULL,
-  min_log2fc = 1,
-  gene_filter = default_gene_filter
-)
-
-gptanno(
   seurat_obj,
   resolutions,
   cl,
@@ -96,9 +76,3 @@ A named list of annotation summary objects for each resolution.
 Applies the OntoAnno LLM annotation workflow for all specified clustering resolutions.
 For each, retrieves markers, runs annotation, calculates ontology distances, and stores output.
 }
-\section{Renamed function}{
-
-\code{gptanno()} is retained as a deprecated compatibility wrapper. New code
-should use \code{ontoanno()}.
-}
-

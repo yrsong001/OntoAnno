@@ -568,9 +568,6 @@ summarize_gptcelltype <- function(markers, model = 'gpt-5', tissue_name = "", n_
 #'
 #' @return A named list of annotation summary objects for each resolution.
 #' @importFrom dplyr arrange
-#' @section Renamed function:
-#' `gptanno()` is retained as a deprecated compatibility wrapper. New code
-#' should use `ontoanno()`.
 #'
 #' @export
 ontoanno <- function(seurat_obj, resolutions, cl, graph,
@@ -648,40 +645,6 @@ ontoanno <- function(seurat_obj, resolutions, cl, graph,
     }
   }
   return(results_list)
-}
-
-#' @rdname ontoanno
-#' @export
-gptanno <- function(seurat_obj, resolutions, cl, graph,
-                    mapping_dict = GPTCelltype_mapping,
-                    model = 'gpt-5',
-                    tissue_name = NULL,
-                    n_runs = 2,
-                    topgenenumber = 10,
-                    add_cl_prompt = FALSE,
-                    marker_dir = "output/marker_genes",
-                    save_plots = FALSE,
-                    plot_dir = "./output/prediction",
-                    llm_config = NULL,
-                    min_log2fc = 1, gene_filter = default_gene_filter) {
-  .Deprecated("ontoanno", package = "OntoAnno")
-  ontoanno(
-    seurat_obj = seurat_obj,
-    resolutions = resolutions,
-    cl = cl,
-    graph = graph,
-    mapping_dict = mapping_dict,
-    model = model,
-    tissue_name = tissue_name,
-    n_runs = n_runs,
-    topgenenumber = topgenenumber,
-    add_cl_prompt = add_cl_prompt,
-    marker_dir = marker_dir,
-    save_plots = save_plots,
-    plot_dir = plot_dir,
-    llm_config = llm_config,
-    min_log2fc = min_log2fc, gene_filter = gene_filter
-  )
 }
 
 #' Assign Annotated Cell Types to Seurat Object Metadata
