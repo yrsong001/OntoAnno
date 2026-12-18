@@ -19,7 +19,8 @@ ontoanno(
   marker_dir = "output/marker_genes",
   save_plots = FALSE,
   plot_dir = "./output/prediction",
-  llm_config = NULL
+  llm_config = NULL,
+  min_log2fc = 1
 )
 
 gptanno(
@@ -36,7 +37,8 @@ gptanno(
   marker_dir = "output/marker_genes",
   save_plots = FALSE,
   plot_dir = "./output/prediction",
-  llm_config = NULL
+  llm_config = NULL,
+  min_log2fc = 1
 )
 }
 \arguments{
@@ -74,6 +76,10 @@ Only used if save_plots = TRUE.}
 
 \item{llm_config}{Optional list. LLM configuration passed to summarize_gptcelltype.
 Supports OpenAI, Anthropic, and Google Gemini providers.}
+
+\item{min_log2fc}{Numeric or NULL. Minimum avg_log2FC a marker must exceed to be sent to the LLM (default 1, i.e. more than
+two-fold). NULL disables the fold-change filter: the top genes are taken in the order of the marker table (Seurat's
+FindAllMarkers order: adjusted p-value, then fold change).}
 }
 \value{
 A named list of annotation summary objects for each resolution.
@@ -87,3 +93,4 @@ For each, retrieves markers, runs annotation, calculates ontology distances, and
 \code{gptanno()} is retained as a deprecated compatibility wrapper. New code
 should use \code{ontoanno()}.
 }
+

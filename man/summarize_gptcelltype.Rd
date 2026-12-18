@@ -13,7 +13,8 @@ summarize_gptcelltype(
   add_cl_prompt = FALSE,
   restrict_to = NULL,
   parent_celltype = NULL,
-  llm_config = NULL
+  llm_config = NULL,
+  min_log2fc = 1
 )
 }
 \arguments{
@@ -35,6 +36,10 @@ summarize_gptcelltype(
 
 \item{llm_config}{Optional list. LLM configuration passed to gptcelltype.
 Supports OpenAI, Anthropic, and Google Gemini providers.}
+
+\item{min_log2fc}{Numeric or NULL. Minimum avg_log2FC a marker must exceed to be sent to the LLM (default 1, i.e. more than
+two-fold). NULL disables the fold-change filter: the top genes are taken in the order of the marker table (Seurat's
+FindAllMarkers order: adjusted p-value, then fold change).}
 }
 \value{
 List with: \itemize{

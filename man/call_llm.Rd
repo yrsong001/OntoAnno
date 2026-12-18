@@ -17,7 +17,10 @@ call_llm(
 \arguments{
 \item{prompt}{Character. The prompt to send.}
 
-\item{provider}{Character. One of "openai", "anthropic", "gemini", "ollama", or "vllm".}
+\item{provider}{Character. One of "openai", "anthropic", "gemini", "ollama", "vllm",
+"claude_cli" (Claude Code CLI in headless \code{-p} mode) or "codex_cli" (Codex CLI \code{exec} mode).
+The two CLI providers need no API key or HTTP endpoint; they call the locally installed
+official CLI, which uses its own login.}
 
 \item{model}{Character. Model name (e.g., "gpt-5.2", "claude-opus-4-6", "gemini-2.0-flash").
 For Ollama, use model names like "llama2", "mistral", "neural-chat", etc.}
@@ -32,7 +35,8 @@ Ollama/vLLM: Not required (local)}
 
 \item{system_prompt}{Character. System prompt.}
 
-\item{api_url}{Character. API URL for local LLMs (Ollama or vLLM).
+\item{api_url}{Character. API URL for local LLMs (Ollama or vLLM). For the CLI providers,
+the path to the CLI binary (default: "claude" or "codex" found on PATH).
 Ollama default: "http://localhost:11434"
 vLLM default: "http://localhost:8000"}
 }

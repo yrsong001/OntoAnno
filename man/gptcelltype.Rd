@@ -12,7 +12,8 @@ gptcelltype(
   add_cl_prompt = FALSE,
   restrict_to = NULL,
   parent_celltype = NULL,
-  llm_config = NULL
+  llm_config = NULL,
+  min_log2fc = 1
 )
 }
 \arguments{
@@ -32,14 +33,19 @@ gptcelltype(
 
 \item{llm_config}{Optional list. LLM configuration with provider, model, params, api_key,
 system_prompt, and provider-specific fields. Overrides \code{model} when supplied.}
+
+\item{min_log2fc}{Numeric or NULL. Minimum avg_log2FC for a marker to be used (default 1, i.e. more than two-fold);
+NULL disables the filter. Ignored when \code{input} is already a list of genes per cluster.}
 }
 \value{
 A named character vector of predicted cell types for each cluster.
 }
 \description{
 Calls an LLM to predict cell types for each cluster or subcluster using marker genes.
-Supports multiple providers (OpenAI, Anthropic, Gemini, Ollama, and vLLM) via the ellmer package.
-For each cluster, marker genes are first ranked by avg_log2FC, and the top genes are selected.
+Supports multiple providers (OpenAI, Anthropic, Gemini, Ollama, and vLLM) via the ellmer package,
+plus the Claude Code and Codex CLIs in headless mode (providers "claude_cli" / "codex_cli").
+For each cluster, the top genes are taken in the order of the marker table (Seurat FindAllMarkers order: adjusted
+p-value, then fold change), after an optional fold-change filter (\code{min_log2fc}, default avg_log2FC > 1).
 The prompt can optionally include a request for Cell Ontology prediction, restriction to a set of cell types,
 and/or an explicit instruction to predict a child cell type of a parent.
 }

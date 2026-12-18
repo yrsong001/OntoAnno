@@ -8,7 +8,10 @@ prepare_marker_inheritance_strategy(
   parent_marker_file,
   parent_celltype,
   user_restrict_to = NULL,
-  topgenenumber = 10
+  topgenenumber = 10,
+  parent_topgenenumber = topgenenumber,
+  min_log2fc = 1,
+  max_genes = 20
 )
 }
 \arguments{
@@ -18,7 +21,14 @@ prepare_marker_inheritance_strategy(
 
 \item{user_restrict_to}{Optional character vector. User-specified cell type restrictions}
 
-\item{topgenenumber}{Integer. Number of top genes from each source (default: 10)}
+\item{topgenenumber}{Integer. Number of top subcluster genes (default: 10)}
+
+\item{parent_topgenenumber}{Integer. Number of top parent-cluster genes (default: same as topgenenumber)}
+
+\item{min_log2fc}{Numeric or NULL. avg_log2FC a gene must exceed (default 1); NULL = no fold-change filter, genes taken in
+FindAllMarkers order}
+
+\item{max_genes}{Integer or NULL. Cap on the combined (unique) gene list (default 20); NULL = no cap}
 }
 \value{
 List with strategy configuration

@@ -10,7 +10,10 @@ combine_parent_subcluster_markers_internal(
   subset_seurat,
   subcluster_col,
   original_cluster_col,
-  topgenenumber = 10
+  topgenenumber = 10,
+  parent_topgenenumber = topgenenumber,
+  min_log2fc = 1,
+  max_genes = 20
 )
 }
 \description{

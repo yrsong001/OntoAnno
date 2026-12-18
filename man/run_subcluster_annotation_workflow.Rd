@@ -24,7 +24,10 @@ run_subcluster_annotation_workflow(
   select_best = TRUE,
   output_dir = NULL,
   celltypes_to_subcluster = NULL,
-  llm_config = NULL
+  llm_config = NULL,
+  min_log2fc = 1,
+  parent_topgenenumber = NULL,
+  max_genes = 20
 )
 }
 \arguments{
@@ -50,7 +53,7 @@ for scoring, and to get descendants for ontology strategy.}
 Names are automatically cleaned/standardized using \code{clean_and_match_annotation()}.
 For ontology strategy, see \code{combine_restrictions} to control behavior.
 Example: \code{list("T cell" = c("regulatory T cell", "effector T cell"),
-                    "B cell" = c("memory B cell", "naive B cell"))}}
+                      "B cell" = c("memory B cell", "naive B cell"))}}
 
 \item{combine_restrictions}{Logical. For ontology strategy only. If TRUE (default),
 combines (union) user_restrict_to with ontology descendants. If FALSE, uses ONLY
@@ -81,6 +84,12 @@ the graph will be automatically built using build_ontology_graph(cl)}
 If NULL, processes all directories in base_dir. Overrides any celltype filtering.}
 
 \item{llm_config}{Optional list. LLM configuration forwarded to \code{annotate_subclusters()}.}
+
+\item{min_log2fc}{Numeric or NULL. Fold-change filter on markers (default 1); NULL disables it.}
+
+\item{parent_topgenenumber}{Integer or NULL. Parent-cluster genes for marker_inheritance (default: topgenenumber).}
+
+\item{max_genes}{Integer or NULL. Cap on the combined gene list for marker_inheritance (default 20); NULL = no cap.}
 }
 \value{
 List with: results (all resolutions for all celltypes), scores, best, strategy

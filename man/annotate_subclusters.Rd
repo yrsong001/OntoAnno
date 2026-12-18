@@ -19,7 +19,8 @@ annotate_subclusters(
   original_cluster_col = NULL,
   save_dir = NULL,
   save_plots = TRUE,
-  llm_config = NULL
+  llm_config = NULL,
+  min_log2fc = 1
 )
 }
 \arguments{
@@ -53,6 +54,8 @@ will be calculated for use in scoring. Pass the result of build_ontology_graph(c
 \item{save_plots}{Logical. Save comparison plots? (default: TRUE)}
 
 \item{llm_config}{Optional list. LLM configuration forwarded to \code{summarize_gptcelltype()}.}
+
+\item{min_log2fc}{Numeric or NULL. Fold-change filter for data-frame marker input (default 1); NULL disables it.}
 }
 \value{
 List with annotation results per resolution

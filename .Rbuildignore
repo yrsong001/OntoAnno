@@ -6,7 +6,6 @@
 ^Annotation_example\.R$
 ^OntoAnno\.pdf$
 ^\.archive$
-^\.claude$
 ^data-raw$
 ^tests/manual$
 ^\.DS_Store$

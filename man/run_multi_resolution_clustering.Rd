@@ -12,7 +12,11 @@ run_multi_resolution_clustering(
   assay = NULL,
   group.by = "seurat_clusters",
   reduction = "pca",
-  use_existing_neighbors = TRUE
+  use_existing_neighbors = TRUE,
+  algorithm = 1,
+  method = "matrix",
+  graph.name = NULL,
+  ...
 )
 }
 \arguments{
@@ -31,6 +35,17 @@ run_multi_resolution_clustering(
 \item{reduction}{Character. Reduction to use for graph construction (default: "pca").}
 
 \item{use_existing_neighbors}{Logical. Use an existing neighbor graph if present (default: TRUE).}
+
+\item{algorithm}{Integer passed to Seurat::FindClusters: 1 Louvain (default), 2 Louvain with
+multilevel refinement, 3 SLM, 4 Leiden.}
+
+\item{method}{Character passed to Seurat::FindClusters ("matrix" default; "igraph" recommended
+for Leiden on large datasets).}
+
+\item{graph.name}{Character. Graph to cluster on (default: the SNN graph of the active assay,
+"\if{html}{\out{<assay>}}_snn"). On multimodal objects this avoids silently clustering on a WNN or kNN graph.}
+
+\item{...}{Further arguments passed to Seurat::FindClusters (e.g. n.iter, random.seed).}
 }
 \value{
 A list with: updated Seurat object, marker lists, and cluster assignments for each resolution.
