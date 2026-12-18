@@ -170,6 +170,29 @@ There is no single cross-provider parameter-compatibility table in OntoAnno; the
 
 Set the corresponding API key (e.g. `Sys.setenv(ANTHROPIC_API_KEY = "your-key")`). For local Ollama, use `llm_config = list(provider = "ollama", model = "llama2")` (see [Using local LLMs (Ollama)](#using-local-llms-ollama)).
 
+### Using the command-line tools instead of an API key
+
+Claude, OpenAI and Gemini models can also be reached through each company's official command-line tool. These
+providers use the tool's own login (a Claude, ChatGPT or Google account) instead of an API key, so annotation does not
+draw on an API quota; the account's own usage limits still apply. Install each tool and log in once, interactively.
+
+| Models | API provider (API key) | Command-line provider (tool login) | Tool |
+|---|---|---|---|
+| Claude | `"anthropic"` | `"claude_cli"` | Claude Code (`claude`) |
+| OpenAI | `"openai"` | `"codex_cli"` | Codex CLI (`codex`) |
+| Gemini | `"gemini"` | `"gemini_cli"` | Gemini CLI (`gemini`) |
+
+```r
+llm_config <- list(provider = "gemini_cli")
+llm_config <- list(provider = "claude_cli", model = "sonnet")
+llm_config <- list(provider = "codex_cli", params = c("-c", "model_reasoning_effort=medium"))
+```
+
+`model` is optional: leave it out to use the tool's default model. `params` takes extra command-line arguments as a
+character vector. If the tool is not on `PATH`, give its full path as `api_url`. Each call runs in a new, empty
+folder, so the tool does not read notes from your project folder. Check a setup with
+`call_llm("Reply with OK", provider = "gemini_cli")`.
+
 ## Annotation Workflow
 
 ### Preprocessing (optional)

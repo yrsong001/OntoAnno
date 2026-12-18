@@ -17,15 +17,17 @@ call_llm(
 \arguments{
 \item{prompt}{Character. The prompt to send.}
 
-\item{provider}{Character. One of "openai", "anthropic", "gemini", "ollama", "vllm",
-"claude_cli" (Claude Code CLI in headless \code{-p} mode) or "codex_cli" (Codex CLI \code{exec} mode).
-The two CLI providers need no API key or HTTP endpoint; they call the locally installed
-official CLI, which uses its own login.}
+\item{provider}{Character. API providers: "openai", "anthropic" and "gemini" (API key needed), and the local
+servers "ollama" and "vllm". Command-line providers: "claude_cli" (Claude Code, \code{claude -p}), "codex_cli"
+(Codex, \verb{codex exec}) and "gemini_cli" (Gemini CLI, headless mode). The command-line providers need no API key:
+they run the locally installed official CLI, which uses its own login (for example a Claude, ChatGPT or Google
+account), so calls do not draw on an API quota.}
 
 \item{model}{Character. Model name (e.g., "gpt-5.2", "claude-opus-4-6", "gemini-2.0-flash").
 For Ollama, use model names like "llama2", "mistral", "neural-chat", etc.}
 
-\item{params}{An ellmer params object created by ellmer::params().}
+\item{params}{An ellmer params object created by ellmer::params(). For the command-line providers, a character
+vector of extra CLI arguments instead, e.g. \code{c("--effort", "high")} for claude_cli.}
 
 \item{api_key}{Character. API key (uses env var if NULL).
 OpenAI: OPENAI_API_KEY
@@ -36,7 +38,7 @@ Ollama/vLLM: Not required (local)}
 \item{system_prompt}{Character. System prompt.}
 
 \item{api_url}{Character. API URL for local LLMs (Ollama or vLLM). For the CLI providers,
-the path to the CLI binary (default: "claude" or "codex" found on PATH).
+the path to the CLI binary (default: "claude", "codex" or "gemini" found on PATH).
 Ollama default: "http://localhost:11434"
 vLLM default: "http://localhost:8000"}
 }
@@ -44,7 +46,8 @@ vLLM default: "http://localhost:8000"}
 Character. The LLM response text.
 }
 \description{
-Routes prompts to OpenAI, Anthropic, Google Gemini, or local Ollama models via ellmer package.
+Routes prompts to OpenAI, Anthropic and Google Gemini, either through their APIs (via the ellmer package, with an API
+key) or through their official command-line tools (with the tool's own login), or to local Ollama and vLLM servers.
 }
 \details{
 \strong{Ollama Setup:}

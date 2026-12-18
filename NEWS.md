@@ -1,3 +1,12 @@
+# OntoAnno 3.1.0
+
+* New provider `"gemini_cli"`: Gemini models through the Gemini CLI in headless mode, using the CLI's own login
+  instead of an API key. Claude, OpenAI and Gemini can now each be used through their API (`"anthropic"`, `"openai"`,
+  `"gemini"`) or through their command-line tool (`"claude_cli"`, `"codex_cli"`, `"gemini_cli"`).
+* `"codex_cli"` now stops with the CLI's error output when a run fails, instead of reporting only that it returned no
+  output.
+* README: how to use the command-line providers.
+
 # OntoAnno 3.0.0
 
 * Removed `gptanno()`, deprecated in 2.0.0: use `ontoanno()`.

@@ -41,18 +41,94 @@
   paste(param_names, collapse = ", ")
 }
 
+.cli_binaries <- c(claude_cli = "claude", codex_cli = "codex", gemini_cli = "gemini")
+
+# Runs one prompt through an official LLM command-line tool in its headless mode and returns the answer text.
+# Every call runs in a fresh, empty working directory: the CLIs load project context from their working directory
+# (CLAUDE.md and per-directory auto-memory for `claude -p`, AGENTS.md for `codex exec`, GEMINI.md for `gemini`), so a
+# call made from a project directory could see earlier project notes such as previous annotations.
+# The prompt goes in on stdin. claude_cli takes the system prompt as --append-system-prompt; the other two get it
+# prepended to the prompt. `params`, if a character vector, is appended to the CLI arguments.
+.call_llm_cli <- function(provider, prompt, model = NULL, params = NULL, system_prompt = NULL, bin = NULL) {
+  bin <- bin %||% .cli_binaries[[provider]]
+  if (!nzchar(Sys.which(bin)) && !file.exists(bin)) {
+    stop("CLI binary not found: ", bin, ". Pass its path via llm_config$api_url.", call. = FALSE)
+  }
+  extra <- if (is.character(params)) params else character()
+  full_prompt <- if (is.null(system_prompt)) prompt else paste(system_prompt, prompt, sep = "\n\n")
+
+  wd <- tempfile("llm_cli_")
+  dir.create(wd)
+  old_wd <- setwd(wd)
+  on.exit({
+    setwd(old_wd)
+    unlink(wd, recursive = TRUE)
+  }, add = TRUE)
+
+  run <- function(args, input, stderr = TRUE) {
+    withCallingHandlers(
+      system2(bin, c(args, extra), input = input, stdout = TRUE, stderr = stderr),
+      warning = function(w) invokeRestart("muffleWarning")
+    )
+  }
+  fail <- function(status, detail) {
+    stop(provider, " failed", if (!is.null(status)) paste0(" (exit status ", status, ")"), ": ",
+         paste(detail, collapse = "\n"), call. = FALSE)
+  }
+
+  if (provider == "claude_cli") {
+    args <- c("-p", "--output-format", "text", "--no-session-persistence")
+    if (!is.null(model)) args <- c(args, "--model", model)
+    if (!is.null(system_prompt)) args <- c(args, "--append-system-prompt", shQuote(system_prompt))
+    out <- run(args, prompt)
+    status <- attr(out, "status")
+    if (!is.null(status) && status != 0) fail(status, out)
+  } else if (provider == "codex_cli") {
+    answer_file <- tempfile("codex_answer_", fileext = ".txt")
+    on.exit(unlink(answer_file), add = TRUE)
+    args <- c("exec", "--skip-git-repo-check", "-s", "read-only", "-o", answer_file)
+    if (!is.null(model)) args <- c(args, "-m", model)
+    log <- run(args, full_prompt)
+    status <- attr(log, "status")
+    if (!is.null(status) && status != 0) fail(status, log)
+    out <- if (file.exists(answer_file)) readLines(answer_file, warn = FALSE) else character()
+  } else {
+    error_file <- tempfile("gemini_stderr_", fileext = ".txt")
+    on.exit(unlink(error_file), add = TRUE)
+    args <- c("--output-format", "json")
+    if (!is.null(model)) args <- c(args, "--model", model)
+    raw <- run(args, full_prompt, stderr = error_file)
+    status <- attr(raw, "status")
+    res <- tryCatch(jsonlite::fromJSON(paste(raw, collapse = "\n"), simplifyVector = FALSE),
+                    error = function(e) NULL)
+    if (!is.list(res)) res <- NULL
+    if (is.null(res) || !is.null(res$error) || (!is.null(status) && status != 0)) {
+      error_message <- if (is.list(res$error)) res$error$message else res$error
+      stderr_lines <- if (file.exists(error_file)) readLines(error_file, warn = FALSE) else character()
+      fail(status, c(error_message, stderr_lines, if (is.null(res)) raw))
+    }
+    out <- res$response
+  }
+
+  if (!length(out) || !any(nzchar(out))) stop(provider, " returned no output", call. = FALSE)
+  paste(out, collapse = "\n")
+}
+
 #' Call LLM API
 #'
-#' Routes prompts to OpenAI, Anthropic, Google Gemini, or local Ollama models via ellmer package.
+#' Routes prompts to OpenAI, Anthropic and Google Gemini, either through their APIs (via the ellmer package, with an API
+#' key) or through their official command-line tools (with the tool's own login), or to local Ollama and vLLM servers.
 #'
 #' @param prompt Character. The prompt to send.
-#' @param provider Character. One of "openai", "anthropic", "gemini", "ollama", "vllm",
-#'   "claude_cli" (Claude Code CLI in headless `-p` mode) or "codex_cli" (Codex CLI `exec` mode).
-#'   The two CLI providers need no API key or HTTP endpoint; they call the locally installed
-#'   official CLI, which uses its own login.
+#' @param provider Character. API providers: "openai", "anthropic" and "gemini" (API key needed), and the local
+#'   servers "ollama" and "vllm". Command-line providers: "claude_cli" (Claude Code, `claude -p`), "codex_cli"
+#'   (Codex, `codex exec`) and "gemini_cli" (Gemini CLI, headless mode). The command-line providers need no API key:
+#'   they run the locally installed official CLI, which uses its own login (for example a Claude, ChatGPT or Google
+#'   account), so calls do not draw on an API quota.
 #' @param model Character. Model name (e.g., "gpt-5.2", "claude-opus-4-6", "gemini-2.0-flash").
 #'   For Ollama, use model names like "llama2", "mistral", "neural-chat", etc.
-#' @param params An ellmer params object created by ellmer::params().
+#' @param params An ellmer params object created by ellmer::params(). For the command-line providers, a character
+#'   vector of extra CLI arguments instead, e.g. `c("--effort", "high")` for claude_cli.
 #' @param api_key Character. API key (uses env var if NULL).
 #'   OpenAI: OPENAI_API_KEY
 #'   Anthropic: ANTHROPIC_API_KEY
@@ -60,7 +136,7 @@
 #'   Ollama/vLLM: Not required (local)
 #' @param system_prompt Character. System prompt.
 #' @param api_url Character. API URL for local LLMs (Ollama or vLLM). For the CLI providers,
-#'   the path to the CLI binary (default: "claude" or "codex" found on PATH).
+#'   the path to the CLI binary (default: "claude", "codex" or "gemini" found on PATH).
 #'   Ollama default: "http://localhost:11434"
 #'   vLLM default: "http://localhost:8000"
 #'
@@ -87,7 +163,7 @@ call_llm <- function(prompt, provider = "openai", model = NULL,
   if (!is.null(model) && provider == "ollama") {
     model <- sub(":.*$", "", model)
   }
-  if (!provider %in% c("claude_cli", "codex_cli") && !requireNamespace("ellmer", quietly = TRUE)) {
+  if (!provider %in% names(.cli_binaries) && !requireNamespace("ellmer", quietly = TRUE)) {
     stop("Package 'ellmer' required but not installed")
   }
   # warn if provider uses API key and none provided
@@ -154,51 +230,13 @@ call_llm <- function(prompt, provider = "openai", model = NULL,
       base_url = api_url,
       echo = "none"
     )
-  } else if (provider %in% c("claude_cli", "codex_cli")) {
-    # Official headless modes of the Claude Code and Codex CLIs: no HTTP API, no key;
-    # the CLI's own login is used. `params` are ignored (the CLIs expose no sampling
-    # controls beyond what the CLI exposes: for these providers `params` is a character vector of
-    # extra CLI arguments, e.g. c("--effort", "high") or c("-c", "model_reasoning_effort=high"));
-    # `system_prompt` is passed via --append-system-prompt (claude) or
-    # prepended to the prompt (codex). The chat object mimics ellmer's `$chat()`.
-    bin <- if (!is.null(api_url)) api_url else if (provider == "claude_cli") "claude" else "codex"
-    if (!nzchar(Sys.which(bin)) && !file.exists(bin)) {
-      stop("CLI binary not found: ", bin, ". Pass its path via llm_config$api_url.")
-    }
+  } else if (provider %in% names(.cli_binaries)) {
     chat <- list(chat = function(p) {
-      # Fresh, empty working directory for every call: headless `claude -p` auto-loads the
-      # CLAUDE.md and the per-directory auto-memory of its cwd (and `codex exec` reads
-      # AGENTS.md), so a call made from a project directory would see earlier project notes
-      # (e.g. previous annotations). An empty temp dir has neither; each call is independent.
-      wd <- tempfile("llm_cli_"); dir.create(wd); od <- setwd(wd)
-      on.exit({ setwd(od); unlink(wd, recursive = TRUE) }, add = TRUE)
-      if (provider == "claude_cli") {
-        args <- c("-p", "--output-format", "text", "--no-session-persistence")
-        if (!is.null(model)) args <- c(args, "--model", model)
-        if (!is.null(system_prompt)) args <- c(args, "--append-system-prompt", shQuote(system_prompt))
-        if (is.character(params)) args <- c(args, params)   # e.g. c("--effort", "high")
-        out <- withCallingHandlers(
-          system2(bin, args, input = p, stdout = TRUE, stderr = TRUE),
-          warning = function(w) invokeRestart("muffleWarning"))
-      } else {
-        outfile <- tempfile(fileext = ".txt")
-        on.exit(unlink(outfile), add = TRUE)
-        args <- c("exec", "--skip-git-repo-check", "-s", "read-only", "-o", outfile)
-        if (!is.null(model)) args <- c(args, "-m", model)
-        if (is.character(params)) args <- c(args, params)   # e.g. c("-c", "model_reasoning_effort=high")
-        full <- if (is.null(system_prompt)) p else paste(system_prompt, p, sep = "\n\n")
-        withCallingHandlers(
-          system2(bin, args, input = full, stdout = FALSE, stderr = FALSE),
-          warning = function(w) invokeRestart("muffleWarning"))
-        out <- if (file.exists(outfile)) readLines(outfile, warn = FALSE) else character()
-      }
-      status <- attr(out, "status")
-      if (!is.null(status) && status != 0) stop(provider, " exited with status ", status, ": ", paste(out, collapse = "\n"))
-      if (!length(out)) stop(provider, " returned no output")
-      paste(out, collapse = "\n")
+      .call_llm_cli(provider, p, model = model, params = params, system_prompt = system_prompt, bin = api_url)
     })
   } else {
-    stop("Unknown provider: ", provider, ". Use 'openai', 'anthropic', 'gemini', 'ollama', 'vllm', 'claude_cli' or 'codex_cli'")
+    stop("Unknown provider: ", provider, ". Use 'openai', 'anthropic', 'gemini', 'ollama', 'vllm', 'claude_cli', ",
+         "'codex_cli' or 'gemini_cli'")
   }
 
   tryCatch({

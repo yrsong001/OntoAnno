@@ -50,7 +50,8 @@ A named character vector of predicted cell types for each cluster.
 \description{
 Calls an LLM to predict cell types for each cluster or subcluster using marker genes.
 Supports multiple providers (OpenAI, Anthropic, Gemini, Ollama, and vLLM) via the ellmer package,
-plus the Claude Code and Codex CLIs in headless mode (providers "claude_cli" / "codex_cli").
+plus the Claude Code, Codex and Gemini command-line tools in headless mode (providers "claude_cli", "codex_cli",
+"gemini_cli"), which use the tool's own login instead of an API key.
 For each cluster, the top genes are taken in the order of the marker table (Seurat FindAllMarkers order: adjusted
 p-value, then fold change), after the gene filter (\code{gene_filter}, default \code{\link[=default_gene_filter]{default_gene_filter()}}: no mitochondrial or
 ribosomal-protein genes) and an optional fold-change filter (\code{min_log2fc}, default avg_log2FC > 1). When \code{input} is

@@ -1,6 +1,6 @@
 Package: OntoAnno
 Title: Cell Type Annotation for Single-Cell Analysis
-Version: 3.0.0
+Version: 3.1.0
 Authors@R: 
     person("Yiran", "Song", , "yrsong001@gmail.com", role = c("aut", "cre"))
 Description: Ontology-grounded cell type annotation for parent clusters and
