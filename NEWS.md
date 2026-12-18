@@ -1,0 +1,11 @@
+# OntoAnno 2.1.0
+
+* New argument `gene_filter` decides which marker genes may be sent to the LLM. It is a function of gene names that
+  returns TRUE for each gene that may be sent, or NULL to send every gene. It is applied before the top genes are
+  taken, so each list is refilled from genes that pass, and it is accepted by `gptcelltype()`,
+  `summarize_gptcelltype()`, `ontoanno()`, `annotate_subclusters()`, `prepare_marker_inheritance_strategy()` and
+  `run_subcluster_annotation_workflow()`.
+* New `default_gene_filter()`, the default `gene_filter`: removes mitochondrial genes and ribosomal-protein genes.
+  Annotations can therefore differ from 2.0.0 for the same input; `gene_filter = NULL` restores the 2.0.0 behaviour.
+* To restrict the genes to a list, for example protein-coding genes:
+  `gene_filter = function(g) default_gene_filter(g) & g %in% protein_coding_genes`.

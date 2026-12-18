@@ -26,6 +26,7 @@ run_subcluster_annotation_workflow(
   celltypes_to_subcluster = NULL,
   llm_config = NULL,
   min_log2fc = 1,
+  gene_filter = default_gene_filter,
   parent_topgenenumber = NULL,
   max_genes = 20
 )
@@ -86,6 +87,12 @@ If NULL, processes all directories in base_dir. Overrides any celltype filtering
 \item{llm_config}{Optional list. LLM configuration forwarded to \code{annotate_subclusters()}.}
 
 \item{min_log2fc}{Numeric or NULL. Fold-change filter on markers (default 1); NULL disables it.}
+
+\item{gene_filter}{Function or NULL. Decides which marker genes may be sent to the LLM: it receives a character vector
+of gene names and returns one TRUE (may be sent) or FALSE per gene. Applied before the top genes are taken, so each
+list is refilled from genes that pass. Default \code{\link[=default_gene_filter]{default_gene_filter()}} removes mitochondrial and ribosomal-protein
+genes; NULL sends every gene. To also restrict to a gene list, e.g. protein-coding genes:
+\code{function(g) default_gene_filter(g) & g \%in\% protein_coding_genes}.}
 
 \item{parent_topgenenumber}{Integer or NULL. Parent-cluster genes for marker_inheritance (default: topgenenumber).}
 

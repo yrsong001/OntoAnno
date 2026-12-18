@@ -11,6 +11,7 @@ prepare_marker_inheritance_strategy(
   topgenenumber = 10,
   parent_topgenenumber = topgenenumber,
   min_log2fc = 1,
+  gene_filter = default_gene_filter,
   max_genes = 20
 )
 }
@@ -27,6 +28,12 @@ prepare_marker_inheritance_strategy(
 
 \item{min_log2fc}{Numeric or NULL. avg_log2FC a gene must exceed (default 1); NULL = no fold-change filter, genes taken in
 FindAllMarkers order}
+
+\item{gene_filter}{Function or NULL. Decides which marker genes may be sent to the LLM: it receives a character vector
+of gene names and returns one TRUE (may be sent) or FALSE per gene. Applied before the top genes are taken, so each
+list is refilled from genes that pass. Default \code{\link[=default_gene_filter]{default_gene_filter()}} removes mitochondrial and ribosomal-protein
+genes; NULL sends every gene. To also restrict to a gene list, e.g. protein-coding genes:
+\code{function(g) default_gene_filter(g) & g \%in\% protein_coding_genes}.}
 
 \item{max_genes}{Integer or NULL. Cap on the combined (unique) gene list (default 20); NULL = no cap}
 }

@@ -143,6 +143,11 @@ prepare_ontology_strategy <- function(cl,
 #' @param user_restrict_to Optional character vector. User-specified cell type restrictions
 #' @param topgenenumber Integer. Number of top subcluster genes (default: 10)
 #' @param parent_topgenenumber Integer. Number of top parent-cluster genes (default: same as topgenenumber)
+#' @param gene_filter Function or NULL. Decides which marker genes may be sent to the LLM: it receives a character vector
+#'   of gene names and returns one TRUE (may be sent) or FALSE per gene. Applied before the top genes are taken, so each
+#'   list is refilled from genes that pass. Default [default_gene_filter()] removes mitochondrial and ribosomal-protein
+#'   genes; NULL sends every gene. To also restrict to a gene list, e.g. protein-coding genes:
+#'   `function(g) default_gene_filter(g) & g %in% protein_coding_genes`.
 #' @param min_log2fc Numeric or NULL. avg_log2FC a gene must exceed (default 1); NULL = no fold-change filter, genes taken in
 #'   FindAllMarkers order
 #' @param max_genes Integer or NULL. Cap on the combined (unique) gene list (default 20); NULL = no cap
@@ -163,7 +168,7 @@ prepare_marker_inheritance_strategy <- function(parent_marker_file,
                                                 user_restrict_to = NULL,
                                                 topgenenumber = 10,
                                                 parent_topgenenumber = topgenenumber,
-                                                min_log2fc = 1,
+                                                min_log2fc = 1, gene_filter = default_gene_filter,
                                                 max_genes = 20) {
 
   if (!file.exists(parent_marker_file)) {
@@ -197,7 +202,7 @@ prepare_marker_inheritance_strategy <- function(parent_marker_file,
     parent_markers = parent_markers,  # Store for later use
     topgenenumber = topgenenumber,
     parent_topgenenumber = parent_topgenenumber,
-    min_log2fc = min_log2fc,
+    min_log2fc = min_log2fc, gene_filter = gene_filter,
     max_genes = max_genes,
     marker_prep_fn = function(subcluster_markers,
                               subset_seurat,
@@ -212,7 +217,7 @@ prepare_marker_inheritance_strategy <- function(parent_marker_file,
         original_cluster_col = original_cluster_col,
         topgenenumber = topgenenumber,
         parent_topgenenumber = parent_topgenenumber,
-        min_log2fc = min_log2fc,
+        min_log2fc = min_log2fc, gene_filter = gene_filter,
         max_genes = max_genes
       )
     }
@@ -229,7 +234,7 @@ combine_parent_subcluster_markers_internal <- function(parent_markers,
                                                        original_cluster_col,
                                                        topgenenumber = 10,
                                                        parent_topgenenumber = topgenenumber,
-                                                       min_log2fc = 1,
+                                                       min_log2fc = 1, gene_filter = default_gene_filter,
                                                        max_genes = 20) {
 
   # Get unique subclusters
@@ -251,13 +256,15 @@ combine_parent_subcluster_markers_internal <- function(parent_markers,
 
     # Get top genes from parent (optional avg_log2FC filter, keep original order = FindAllMarkers ranking)
     parent_top <- parent_markers %>%
-      dplyr::filter(cluster == parent_cluster_mode, if (is.null(min_log2fc)) TRUE else avg_log2FC > min_log2fc) %>%
+      dplyr::filter(cluster == parent_cluster_mode, if (is.null(min_log2fc)) TRUE else avg_log2FC > min_log2fc,
+                    .apply_gene_filter(gene, gene_filter)) %>%
       dplyr::slice(seq_len(parent_topgenenumber)) %>%
       dplyr::pull(gene)
 
     # Get top genes from subcluster (optional avg_log2FC filter, keep original order = FindAllMarkers ranking)
     sub_top <- subcluster_markers %>%
-      dplyr::filter(cluster == sub_id, if (is.null(min_log2fc)) TRUE else avg_log2FC > min_log2fc) %>%
+      dplyr::filter(cluster == sub_id, if (is.null(min_log2fc)) TRUE else avg_log2FC > min_log2fc,
+                    .apply_gene_filter(gene, gene_filter)) %>%
       dplyr::slice(seq_len(topgenenumber)) %>%
       dplyr::pull(gene)
 
@@ -292,6 +299,11 @@ combine_parent_subcluster_markers_internal <- function(parent_markers,
 #' @param save_dir Optional directory to save results
 #' @param save_plots Logical. Save comparison plots? (default: TRUE)
 #' @param llm_config Optional list. LLM configuration forwarded to `summarize_gptcelltype()`.
+#' @param gene_filter Function or NULL. Decides which marker genes may be sent to the LLM: it receives a character vector
+#'   of gene names and returns one TRUE (may be sent) or FALSE per gene. Applied before the top genes are taken, so each
+#'   list is refilled from genes that pass. Default [default_gene_filter()] removes mitochondrial and ribosomal-protein
+#'   genes; NULL sends every gene. To also restrict to a gene list, e.g. protein-coding genes:
+#'   `function(g) default_gene_filter(g) & g %in% protein_coding_genes`.
 #' @param min_log2fc Numeric or NULL. Fold-change filter for data-frame marker input (default 1); NULL disables it.
 #'
 #' @return List with annotation results per resolution
@@ -312,7 +324,7 @@ annotate_subclusters <- function(seurat_obj,
                                  save_dir = NULL,
                                  save_plots = TRUE,
                                  llm_config = NULL,
-                                 min_log2fc = 1) {
+                                 min_log2fc = 1, gene_filter = default_gene_filter) {
 
   strategy <- strategy_config$strategy
   results_list <- list()
@@ -376,7 +388,7 @@ annotate_subclusters <- function(seurat_obj,
       restrict_to = strategy_config$restrict_to,
       parent_celltype = parent_celltype,
       llm_config = llm_config,
-      min_log2fc = min_log2fc
+      min_log2fc = min_log2fc, gene_filter = gene_filter
     )
 
     # Add ontology distance if graph provided
@@ -652,6 +664,11 @@ subcluster_and_find_markers <- function(seurat_obj,
 #' @param celltypes_to_subcluster Optional character vector. Specific parent celltypes to process.
 #'   If NULL, processes all directories in base_dir. Overrides any celltype filtering.
 #' @param llm_config Optional list. LLM configuration forwarded to `annotate_subclusters()`.
+#' @param gene_filter Function or NULL. Decides which marker genes may be sent to the LLM: it receives a character vector
+#'   of gene names and returns one TRUE (may be sent) or FALSE per gene. Applied before the top genes are taken, so each
+#'   list is refilled from genes that pass. Default [default_gene_filter()] removes mitochondrial and ribosomal-protein
+#'   genes; NULL sends every gene. To also restrict to a gene list, e.g. protein-coding genes:
+#'   `function(g) default_gene_filter(g) & g %in% protein_coding_genes`.
 #' @param min_log2fc Numeric or NULL. Fold-change filter on markers (default 1); NULL disables it.
 #' @param parent_topgenenumber Integer or NULL. Parent-cluster genes for marker_inheritance (default: topgenenumber).
 #' @param max_genes Integer or NULL. Cap on the combined gene list for marker_inheritance (default 20); NULL = no cap.
@@ -733,7 +750,7 @@ run_subcluster_annotation_workflow <- function(
     output_dir = NULL,
     celltypes_to_subcluster = NULL,
     llm_config = NULL,
-    min_log2fc = 1,
+    min_log2fc = 1, gene_filter = default_gene_filter,
     parent_topgenenumber = NULL,
     max_genes = 20) {
 
@@ -846,7 +863,7 @@ run_subcluster_annotation_workflow <- function(
         user_restrict_to = celltype_restrict,
         topgenenumber = topgenenumber,
         parent_topgenenumber = if (is.null(parent_topgenenumber)) topgenenumber else parent_topgenenumber,
-        min_log2fc = min_log2fc,
+        min_log2fc = min_log2fc, gene_filter = gene_filter,
         max_genes = max_genes
       )
       original_cluster_col <- parent_cluster_col
@@ -877,7 +894,7 @@ run_subcluster_annotation_workflow <- function(
       original_cluster_col = original_cluster_col,
       save_dir = celltype_save_dir,
       llm_config = llm_config,
-      min_log2fc = min_log2fc
+      min_log2fc = min_log2fc, gene_filter = gene_filter
     )
 
     # Store ALL resolution results (like parent workflow)

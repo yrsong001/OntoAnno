@@ -34,9 +34,52 @@
   unname(trimws(res_tmp[!is_header_line]))
 }
 
-.normalize_marker_input <- function(input, topgenenumber, min_log2fc = 1) {
+#' Default Gene Filter for LLM Marker Input
+#'
+#' Decides which marker genes may be sent to the LLM. Mitochondrial genes (MT-, mt-) and ribosomal-protein genes
+#' (RPL*, RPS*, RPLP*, RPSA; any case, e.g. RPL10A, Rps27a, RPL7L1, RPS4X, Rplp0) are removed; every other gene is kept,
+#' including the kinases RPS6KA*/RPS6KB* and the mitochondrial ribosomal genes MRPL*/MRPS*.
+#'
+#' Pass it, or your own function of the same form, as `gene_filter` to [gptcelltype()], [summarize_gptcelltype()],
+#' [ontoanno()], [annotate_subclusters()], [prepare_marker_inheritance_strategy()] or
+#' [run_subcluster_annotation_workflow()].
+#'
+#' @param genes Character vector of gene names.
+#'
+#' @return Logical vector, one value per gene: TRUE = the gene may be sent to the LLM.
+#'
+#' @examples
+#' default_gene_filter(c("mt-Co1", "Rpl10a", "Rps6ka1", "Actc1"))
+#' pc <- c("Actc1", "Rps6ka1")
+#' only_pc <- function(g) default_gene_filter(g) & g %in% pc
+#' only_pc(c("mt-Co1", "Actc1", "Gm12345"))
+#'
+#' @export
+default_gene_filter <- function(genes) {
+  !grepl("^MT-|^RP[LS]\\d+[A-Z]?\\d*$|^RPLP\\d$|^RPSA$", genes, ignore.case = TRUE)
+}
+
+.apply_gene_filter <- function(genes, gene_filter) {
+  if (is.null(gene_filter)) {
+    return(rep(TRUE, length(genes)))
+  }
+  if (!is.function(gene_filter)) {
+    stop("`gene_filter` must be NULL or a function of gene names that returns TRUE for genes that may be sent to the LLM.",
+         call. = FALSE)
+  }
+  keep <- gene_filter(as.character(genes))
+  if (!is.logical(keep) || length(keep) != length(genes) || anyNA(keep)) {
+    stop("`gene_filter` must return one TRUE or FALSE per gene, with no NA.", call. = FALSE)
+  }
+  keep
+}
+
+.normalize_marker_input <- function(input, topgenenumber, min_log2fc = 1, gene_filter = default_gene_filter) {
   if (is.list(input) && !is.data.frame(input)) {
     collapsed <- vapply(input, function(x) {
+      x <- trimws(unlist(strsplit(as.character(x), ",")))
+      x <- x[nzchar(x)]
+      x <- x[.apply_gene_filter(x, gene_filter)]
       if (length(x) == 0) {
         return(NA_character_)
       }
@@ -48,6 +91,7 @@
     }
   } else {
     filtered <- if (is.null(min_log2fc)) input else input[input$avg_log2FC > min_log2fc, , drop = FALSE]
+    filtered <- filtered[.apply_gene_filter(filtered$gene, gene_filter), , drop = FALSE]
     split_genes <- split(filtered$gene, filtered$cluster, drop = FALSE)
 
     collapsed <- vapply(split_genes, function(genes) {
@@ -140,7 +184,9 @@
 #' Supports multiple providers (OpenAI, Anthropic, Gemini, Ollama, and vLLM) via the ellmer package,
 #' plus the Claude Code and Codex CLIs in headless mode (providers "claude_cli" / "codex_cli").
 #' For each cluster, the top genes are taken in the order of the marker table (Seurat FindAllMarkers order: adjusted
-#' p-value, then fold change), after an optional fold-change filter (`min_log2fc`, default avg_log2FC > 1).
+#' p-value, then fold change), after the gene filter (`gene_filter`, default [default_gene_filter()]: no mitochondrial or
+#' ribosomal-protein genes) and an optional fold-change filter (`min_log2fc`, default avg_log2FC > 1). When `input` is
+#' already a list of genes per cluster, the gene filter removes genes from each list and nothing is refilled.
 #' The prompt can optionally include a request for Cell Ontology prediction, restriction to a set of cell types,
 #' and/or an explicit instruction to predict a child cell type of a parent.
 #'
@@ -153,6 +199,11 @@
 #' @param parent_celltype Optional character. Predict child cell type of this parent.
 #' @param llm_config Optional list. LLM configuration with provider, model, params, api_key,
 #'   system_prompt, and provider-specific fields. Overrides `model` when supplied.
+#' @param gene_filter Function or NULL. Decides which marker genes may be sent to the LLM: it receives a character vector
+#'   of gene names and returns one TRUE (may be sent) or FALSE per gene. Applied before the top genes are taken, so each
+#'   list is refilled from genes that pass. Default [default_gene_filter()] removes mitochondrial and ribosomal-protein
+#'   genes; NULL sends every gene. To also restrict to a gene list, e.g. protein-coding genes:
+#'   `function(g) default_gene_filter(g) & g %in% protein_coding_genes`.
 #' @param min_log2fc Numeric or NULL. Minimum avg_log2FC for a marker to be used (default 1, i.e. more than two-fold);
 #'   NULL disables the filter. Ignored when `input` is already a list of genes per cluster.
 #'
@@ -162,12 +213,12 @@
 #' @export
 gptcelltype <- function(input, tissue_name = NULL, model = 'gpt-5', topgenenumber = 10,
                         add_cl_prompt = FALSE, restrict_to = NULL, parent_celltype = NULL,
-                        llm_config = NULL, min_log2fc = 1) {
+                        llm_config = NULL, min_log2fc = 1, gene_filter = default_gene_filter) {
   # Prepare LLM configuration
   config <- prepare_config(model = model, llm_config = llm_config)
 
   # Normalize input to named character vector of markers per cluster
-  normalized_input <- .normalize_marker_input(input, topgenenumber = topgenenumber, min_log2fc = min_log2fc)
+  normalized_input <- .normalize_marker_input(input, topgenenumber = topgenenumber, min_log2fc = min_log2fc, gene_filter = gene_filter)
   input <- normalized_input$all_input
   valid_input <- normalized_input$valid_input
   failure_notes <- character(0)
@@ -341,6 +392,11 @@ gptcelltype <- function(input, tissue_name = NULL, model = 'gpt-5', topgenenumbe
 #' @param parent_celltype Optional character. Predict child cell type of this parent.
 #' @param llm_config Optional list. LLM configuration passed to gptcelltype.
 #'   Supports OpenAI, Anthropic, and Google Gemini providers.
+#' @param gene_filter Function or NULL. Decides which marker genes may be sent to the LLM: it receives a character vector
+#'   of gene names and returns one TRUE (may be sent) or FALSE per gene. Applied before the top genes are taken, so each
+#'   list is refilled from genes that pass. Default [default_gene_filter()] removes mitochondrial and ribosomal-protein
+#'   genes; NULL sends every gene. To also restrict to a gene list, e.g. protein-coding genes:
+#'   `function(g) default_gene_filter(g) & g %in% protein_coding_genes`.
 #' @param min_log2fc Numeric or NULL. Minimum avg_log2FC a marker must exceed to be sent to the LLM (default 1, i.e. more than
 #'   two-fold). NULL disables the fold-change filter: the top genes are taken in the order of the marker table (Seurat's
 #'   FindAllMarkers order: adjusted p-value, then fold change).
@@ -357,7 +413,7 @@ gptcelltype <- function(input, tissue_name = NULL, model = 'gpt-5', topgenenumbe
 #' @export
 summarize_gptcelltype <- function(markers, model = 'gpt-5', tissue_name = "", n_runs = 2, topgenenumber = 10,
                                   add_cl_prompt = FALSE, restrict_to = NULL, parent_celltype = NULL,
-                                  llm_config = NULL, min_log2fc = 1) {
+                                  llm_config = NULL, min_log2fc = 1, gene_filter = default_gene_filter) {
   results_list <- vector("list", n_runs)
   successful_run_ids <- character(0)
   run_summary_rows <- list()
@@ -373,7 +429,7 @@ summarize_gptcelltype <- function(markers, model = 'gpt-5', tissue_name = "", n_
       restrict_to = restrict_to,
       parent_celltype = parent_celltype,
       llm_config = llm_config,
-      min_log2fc = min_log2fc
+      min_log2fc = min_log2fc, gene_filter = gene_filter
     )
     run_failed <- length(res) > 0 && all(.is_unknown_prediction_label(res))
 
@@ -501,6 +557,11 @@ summarize_gptcelltype <- function(markers, model = 'gpt-5', tissue_name = "", n_
 #'   Only used if save_plots = TRUE.
 #' @param llm_config Optional list. LLM configuration passed to summarize_gptcelltype.
 #'   Supports OpenAI, Anthropic, and Google Gemini providers.
+#' @param gene_filter Function or NULL. Decides which marker genes may be sent to the LLM: it receives a character vector
+#'   of gene names and returns one TRUE (may be sent) or FALSE per gene. Applied before the top genes are taken, so each
+#'   list is refilled from genes that pass. Default [default_gene_filter()] removes mitochondrial and ribosomal-protein
+#'   genes; NULL sends every gene. To also restrict to a gene list, e.g. protein-coding genes:
+#'   `function(g) default_gene_filter(g) & g %in% protein_coding_genes`.
 #' @param min_log2fc Numeric or NULL. Minimum avg_log2FC a marker must exceed to be sent to the LLM (default 1, i.e. more than
 #'   two-fold). NULL disables the fold-change filter: the top genes are taken in the order of the marker table (Seurat's
 #'   FindAllMarkers order: adjusted p-value, then fold change).
@@ -523,7 +584,7 @@ ontoanno <- function(seurat_obj, resolutions, cl, graph,
                     save_plots = FALSE,
                     plot_dir = "./output/prediction",
                     llm_config = NULL,
-                    min_log2fc = 1) {
+                    min_log2fc = 1, gene_filter = default_gene_filter) {
   results_list <- list()
 
   # Create plot directory only if saving plots
@@ -557,7 +618,7 @@ ontoanno <- function(seurat_obj, resolutions, cl, graph,
       topgenenumber = topgenenumber,
       add_cl_prompt = add_cl_prompt,
       llm_config = llm_config,
-      min_log2fc = min_log2fc
+      min_log2fc = min_log2fc, gene_filter = gene_filter
     )
 
     all_clusters <- unique(seurat_obj@meta.data[[col_name]])
@@ -602,7 +663,7 @@ gptanno <- function(seurat_obj, resolutions, cl, graph,
                     save_plots = FALSE,
                     plot_dir = "./output/prediction",
                     llm_config = NULL,
-                    min_log2fc = 1) {
+                    min_log2fc = 1, gene_filter = default_gene_filter) {
   .Deprecated("ontoanno", package = "OntoAnno")
   ontoanno(
     seurat_obj = seurat_obj,
@@ -619,7 +680,7 @@ gptanno <- function(seurat_obj, resolutions, cl, graph,
     save_plots = save_plots,
     plot_dir = plot_dir,
     llm_config = llm_config,
-    min_log2fc = min_log2fc
+    min_log2fc = min_log2fc, gene_filter = gene_filter
   )
 }
 

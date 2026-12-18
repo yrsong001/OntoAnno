@@ -13,7 +13,8 @@ gptcelltype(
   restrict_to = NULL,
   parent_celltype = NULL,
   llm_config = NULL,
-  min_log2fc = 1
+  min_log2fc = 1,
+  gene_filter = default_gene_filter
 )
 }
 \arguments{
@@ -36,6 +37,12 @@ system_prompt, and provider-specific fields. Overrides \code{model} when supplie
 
 \item{min_log2fc}{Numeric or NULL. Minimum avg_log2FC for a marker to be used (default 1, i.e. more than two-fold);
 NULL disables the filter. Ignored when \code{input} is already a list of genes per cluster.}
+
+\item{gene_filter}{Function or NULL. Decides which marker genes may be sent to the LLM: it receives a character vector
+of gene names and returns one TRUE (may be sent) or FALSE per gene. Applied before the top genes are taken, so each
+list is refilled from genes that pass. Default \code{\link[=default_gene_filter]{default_gene_filter()}} removes mitochondrial and ribosomal-protein
+genes; NULL sends every gene. To also restrict to a gene list, e.g. protein-coding genes:
+\code{function(g) default_gene_filter(g) & g \%in\% protein_coding_genes}.}
 }
 \value{
 A named character vector of predicted cell types for each cluster.
@@ -45,7 +52,9 @@ Calls an LLM to predict cell types for each cluster or subcluster using marker g
 Supports multiple providers (OpenAI, Anthropic, Gemini, Ollama, and vLLM) via the ellmer package,
 plus the Claude Code and Codex CLIs in headless mode (providers "claude_cli" / "codex_cli").
 For each cluster, the top genes are taken in the order of the marker table (Seurat FindAllMarkers order: adjusted
-p-value, then fold change), after an optional fold-change filter (\code{min_log2fc}, default avg_log2FC > 1).
+p-value, then fold change), after the gene filter (\code{gene_filter}, default \code{\link[=default_gene_filter]{default_gene_filter()}}: no mitochondrial or
+ribosomal-protein genes) and an optional fold-change filter (\code{min_log2fc}, default avg_log2FC > 1). When \code{input} is
+already a list of genes per cluster, the gene filter removes genes from each list and nothing is refilled.
 The prompt can optionally include a request for Cell Ontology prediction, restriction to a set of cell types,
 and/or an explicit instruction to predict a child cell type of a parent.
 }

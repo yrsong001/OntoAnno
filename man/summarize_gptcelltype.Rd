@@ -14,7 +14,8 @@ summarize_gptcelltype(
   restrict_to = NULL,
   parent_celltype = NULL,
   llm_config = NULL,
-  min_log2fc = 1
+  min_log2fc = 1,
+  gene_filter = default_gene_filter
 )
 }
 \arguments{
@@ -40,6 +41,12 @@ Supports OpenAI, Anthropic, and Google Gemini providers.}
 \item{min_log2fc}{Numeric or NULL. Minimum avg_log2FC a marker must exceed to be sent to the LLM (default 1, i.e. more than
 two-fold). NULL disables the fold-change filter: the top genes are taken in the order of the marker table (Seurat's
 FindAllMarkers order: adjusted p-value, then fold change).}
+
+\item{gene_filter}{Function or NULL. Decides which marker genes may be sent to the LLM: it receives a character vector
+of gene names and returns one TRUE (may be sent) or FALSE per gene. Applied before the top genes are taken, so each
+list is refilled from genes that pass. Default \code{\link[=default_gene_filter]{default_gene_filter()}} removes mitochondrial and ribosomal-protein
+genes; NULL sends every gene. To also restrict to a gene list, e.g. protein-coding genes:
+\code{function(g) default_gene_filter(g) & g \%in\% protein_coding_genes}.}
 }
 \value{
 List with: \itemize{

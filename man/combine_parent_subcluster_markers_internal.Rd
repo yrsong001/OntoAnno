@@ -13,6 +13,7 @@ combine_parent_subcluster_markers_internal(
   topgenenumber = 10,
   parent_topgenenumber = topgenenumber,
   min_log2fc = 1,
+  gene_filter = default_gene_filter,
   max_genes = 20
 )
 }

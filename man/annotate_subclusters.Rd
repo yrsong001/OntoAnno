@@ -20,7 +20,8 @@ annotate_subclusters(
   save_dir = NULL,
   save_plots = TRUE,
   llm_config = NULL,
-  min_log2fc = 1
+  min_log2fc = 1,
+  gene_filter = default_gene_filter
 )
 }
 \arguments{
@@ -56,6 +57,12 @@ will be calculated for use in scoring. Pass the result of build_ontology_graph(c
 \item{llm_config}{Optional list. LLM configuration forwarded to \code{summarize_gptcelltype()}.}
 
 \item{min_log2fc}{Numeric or NULL. Fold-change filter for data-frame marker input (default 1); NULL disables it.}
+
+\item{gene_filter}{Function or NULL. Decides which marker genes may be sent to the LLM: it receives a character vector
+of gene names and returns one TRUE (may be sent) or FALSE per gene. Applied before the top genes are taken, so each
+list is refilled from genes that pass. Default \code{\link[=default_gene_filter]{default_gene_filter()}} removes mitochondrial and ribosomal-protein
+genes; NULL sends every gene. To also restrict to a gene list, e.g. protein-coding genes:
+\code{function(g) default_gene_filter(g) & g \%in\% protein_coding_genes}.}
 }
 \value{
 List with annotation results per resolution
